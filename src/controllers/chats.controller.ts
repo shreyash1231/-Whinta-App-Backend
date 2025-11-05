@@ -55,7 +55,7 @@ export const getChatsWithFilters = async (req: AuthRequest, res: Response) => {
     }
 
     // Step 2: Handle ticket filter
-    let contactIdsFromTickets: number[] | null = null;
+    let contactIdsFromTickets: number[] = [];
 
     if (ticket && ticket.toString().toLowerCase() !== "all") {
       const ticketWhere: any = {};
