@@ -1,72 +1,38 @@
-import express, { Request, Response } from 'express';
-import cors from 'cors';
-import { PrismaClient } from '../generated/prisma'; // your custom output path
-
+import express, { Request, Response } from "express";
+import cors from "cors";
+import { PrismaClient } from "../generated/prisma"; // ✅ your Prisma client output path
+import usersAuth from "./routes/users.Authroutes"; // ✅ your auth routes
+import selectOrganization from "./routes/organizations.routes";
+import chatRoutes from "./routes/chats.routes";
+import contactRoutes from "./routes/contacts.routes";
+import contactGroupsRoutes from "./routes/contactGroups.route";
+import templateRoutes from "./routes/templates.routes"
 const app = express();
 const prisma = new PrismaClient();
 
+// Middlewares
 app.use(cors());
 app.use(express.json());
 
-// Create a new entry
-app.post('/data', async (req: Request, res: Response) => {
-  try {
-    const { name, email } = req.body;
-    const newData = await prisma.data.create({
-      data: { name, email },
-    });
-    res.status(201).json(newData);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
-  }
+// API Routes
+app.use("/auth/v1", usersAuth);
+app.use("/api/v2",selectOrganization)
+app.use("/api/v3", chatRoutes);
+app.use("/api/v4", contactRoutes);
+app.use("/api/v5", contactGroupsRoutes);
+app.use("/api/v6", templateRoutes);
+app.get("/", (req: Request, res: Response) => {
+  res.status(200).json({ message: "API is running" });
 });
 
-// Read all entries
-app.get('/data', async (_req: Request, res: Response) => {
-  const allData = await prisma.data.findMany();
-  res.json(allData);
-});
-
-// Read one by ID
-app.get('/data/:id', async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const data = await prisma.data.findUnique({
-    where: { id: Number(id) },
-  });
-  if (data) res.json(data);
-  else res.status(404).json({ error: 'Data not found' });
-});
-
-// Update by ID
-app.put('/data/:id', async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { name, email } = req.body;
-  try {
-    const updated = await prisma.data.update({
-      where: { id: Number(id) },
-      data: { name, email },
-    });
-    res.json(updated);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
-  }
-});
-
-// Delete by ID
-app.delete('/data/:id', async (req: Request, res: Response) => {
-  const { id } = req.params;
-  try {
-    await prisma.data.delete({
-      where: { id: Number(id) },
-    });
-    res.json({ message: 'Deleted successfully' });
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
-  }
+// Graceful Prisma disconnect on exit
+process.on("SIGINT", async () => {
+  await prisma.$disconnect();
+  process.exit(0);
 });
 
 // Start server
-const PORT = 3000;
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });
