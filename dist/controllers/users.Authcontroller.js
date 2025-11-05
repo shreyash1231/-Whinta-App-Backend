@@ -1,4 +1,13 @@
 "use strict";
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -9,13 +18,14 @@ const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const validator_1 = __importDefault(require("validator"));
 const prisma = new client_1.PrismaClient();
-const login = async (req, res) => {
+const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
     try {
         const { email, password } = req.body;
         if (!validator_1.default.isEmail(email)) {
             return res.status(400).json({ message: "Invalid email format" });
         }
-        const user = await prisma.users.findFirst({
+        const user = yield prisma.users.findFirst({
             where: { email, deleted_at: null },
         });
         if (!user)
@@ -23,7 +33,7 @@ const login = async (req, res) => {
         if (!user.password) {
             return res.status(500).json({ message: "User has no password set" });
         }
-        const validPassword = await bcryptjs_1.default.compare(password, user.password);
+        const validPassword = yield bcryptjs_1.default.compare(password, user.password);
         if (!validPassword)
             return res.status(401).json({ message: "Invalid credentials" });
         const jwtSecret = process.env.JWT_SECRET;
@@ -38,7 +48,7 @@ const login = async (req, res) => {
                 id: user.id.toString(), // BigInt -> string
                 email: user.email,
                 role: user.role,
-                plan_id: user.plan_id?.toString(), // optional BigInt
+                plan_id: (_a = user.plan_id) === null || _a === void 0 ? void 0 : _a.toString(), // optional BigInt
             },
         });
     }
@@ -46,5 +56,5 @@ const login = async (req, res) => {
         console.error("Login error:", error);
         return res.status(500).json({ message: "Server error", error: error.message });
     }
-};
+});
 exports.login = login;

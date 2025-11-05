@@ -32,6 +32,15 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -54,7 +63,7 @@ function convertBigIntToString(obj) {
     }
     return obj;
 }
-const getAllContacts = async (req, res) => {
+const getAllContacts = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         if (!req.organizationId) {
             return res.status(400).json({ message: "Missing organizationId" });
@@ -65,14 +74,14 @@ const getAllContacts = async (req, res) => {
         const limit = Number(req.query.limit) || 10;
         const skip = (page - 1) * limit;
         // Fetch paginated contacts
-        const contacts = await prisma.contacts.findMany({
+        const contacts = yield prisma.contacts.findMany({
             where: { organization_id: orgIdNum, deleted_at: null },
             orderBy: { latest_chat_created_at: "desc" },
             skip,
             take: limit,
         });
         // Count total contacts for pagination metadata
-        const totalContacts = await prisma.contacts.count({
+        const totalContacts = yield prisma.contacts.count({
             where: { organization_id: orgIdNum, deleted_at: null },
         });
         // Return paginated response
@@ -88,9 +97,9 @@ const getAllContacts = async (req, res) => {
         console.error("Get contacts error:", error);
         res.status(500).json({ message: "Internal Server Error", error: error.message });
     }
-};
+});
 exports.getAllContacts = getAllContacts;
-const getContactByUuid = async (req, res) => {
+const getContactByUuid = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { uuid } = req.params; // contact UUID from route
         const organizationId = req.organizationId; // from middleware
@@ -101,7 +110,7 @@ const getContactByUuid = async (req, res) => {
             return res.status(400).json({ message: "Missing organizationId" });
         }
         // Fetch contact for this organization
-        const contact = await prisma.contacts.findFirst({
+        const contact = yield prisma.contacts.findFirst({
             where: {
                 uuid: String(uuid),
                 organization_id: Number(organizationId),
@@ -125,9 +134,9 @@ const getContactByUuid = async (req, res) => {
             error: error.message,
         });
     }
-};
+});
 exports.getContactByUuid = getContactByUuid;
-const createContact = async (req, res) => {
+const createContact = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { first_name, last_name, phone, email, street, city, state, zip, country, metadata, group, file, } = req.body;
         const organization_id = Number(req.organizationId);
@@ -140,7 +149,7 @@ const createContact = async (req, res) => {
             });
         }
         // 2️Check if contact already exists (by phone)
-        const existingContact = await prisma.contacts.findFirst({
+        const existingContact = yield prisma.contacts.findFirst({
             where: { phone, email, organization_id },
         });
         if (existingContact) {
@@ -153,7 +162,7 @@ const createContact = async (req, res) => {
         // 3️Check if contact group UUID exists
         let contactGroupId = null;
         if (group) {
-            const contactGroup = await prisma.contact_groups.findUnique({
+            const contactGroup = yield prisma.contact_groups.findUnique({
                 where: { uuid: group },
             });
             if (!contactGroup) {
@@ -168,7 +177,7 @@ const createContact = async (req, res) => {
         const addressObj = { street, city, state, zip, country };
         const metadataObj = metadata || {};
         // 5Insert new contact
-        const newContact = await prisma.contacts.create({
+        const newContact = yield prisma.contacts.create({
             data: {
                 uuid: crypto_1.default.randomUUID(),
                 organization_id,
@@ -191,11 +200,7 @@ const createContact = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Contact created successfully.",
-            contact: {
-                ...safeContact,
-                address: JSON.parse(newContact.address || "{}"),
-                metadata: JSON.parse(newContact.metadata || "{}"),
-            },
+            contact: Object.assign(Object.assign({}, safeContact), { address: JSON.parse(newContact.address || "{}"), metadata: JSON.parse(newContact.metadata || "{}") }),
         });
     }
     catch (error) {
@@ -206,11 +211,12 @@ const createContact = async (req, res) => {
             error: error.message,
         });
     }
-};
+});
 exports.createContact = createContact;
-const uploadContactsFromExcel = async (req, res) => {
+const uploadContactsFromExcel = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
     try {
-        const filePath = req.file?.path;
+        const filePath = (_a = req.file) === null || _a === void 0 ? void 0 : _a.path;
         if (!filePath) {
             return res.status(400).json({ success: false, message: "Excel file is required" });
         }
@@ -238,7 +244,7 @@ const uploadContactsFromExcel = async (req, res) => {
                     throw new Error("Missing mandatory fields: first_name, last_name, or phone");
                 }
                 // Check duplicate
-                const existing = await prisma.contacts.findFirst({
+                const existing = yield prisma.contacts.findFirst({
                     where: { phone, organization_id },
                 });
                 if (existing) {
@@ -247,7 +253,7 @@ const uploadContactsFromExcel = async (req, res) => {
                 // Check contact group
                 let contactGroupId = null;
                 if (groupName) {
-                    const group = await prisma.contact_groups.findFirst({
+                    const group = yield prisma.contact_groups.findFirst({
                         where: { name: groupName, organization_id },
                     });
                     if (!group) {
@@ -258,7 +264,7 @@ const uploadContactsFromExcel = async (req, res) => {
                 // Prepare address
                 const addressObj = { street, city, state, zip, country };
                 // Create contact
-                const contact = await prisma.contacts.create({
+                const contact = yield prisma.contacts.create({
                     data: {
                         uuid: crypto_1.default.randomUUID(),
                         organization_id,
@@ -307,9 +313,9 @@ const uploadContactsFromExcel = async (req, res) => {
             error: error.message,
         });
     }
-};
+});
 exports.uploadContactsFromExcel = uploadContactsFromExcel;
-const updateContact = async (req, res) => {
+const updateContact = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { uuid } = req.params;
         const { first_name, last_name, phone, email, street, city, state, zip, country, metadata, group, } = req.body;
@@ -326,14 +332,14 @@ const updateContact = async (req, res) => {
             });
         }
         // 2️Check if contact exists
-        const contact = await prisma.contacts.findFirst({
+        const contact = yield prisma.contacts.findFirst({
             where: { uuid, organization_id },
         });
         if (!contact) {
             return res.status(404).json({ success: false, message: "Contact not found" });
         }
         // 3️Check for duplicate phone/email (excluding current contact)
-        const duplicate = await prisma.contacts.findFirst({
+        const duplicate = yield prisma.contacts.findFirst({
             where: {
                 organization_id,
                 phone,
@@ -351,7 +357,7 @@ const updateContact = async (req, res) => {
         // 4Handle contact group
         let contactGroupId = null;
         if (group) {
-            const contactGroup = await prisma.contact_groups.findUnique({
+            const contactGroup = yield prisma.contact_groups.findUnique({
                 where: { uuid: group },
             });
             if (!contactGroup) {
@@ -366,7 +372,7 @@ const updateContact = async (req, res) => {
         const addressObj = { street, city, state, zip, country };
         const metadataObj = metadata || {};
         // 6Update the contact
-        const updatedContact = await prisma.contacts.update({
+        const updatedContact = yield prisma.contacts.update({
             where: { id: contact.id },
             data: {
                 first_name,
@@ -383,11 +389,7 @@ const updateContact = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Contact updated successfully.",
-            contact: {
-                ...safeContact,
-                address: JSON.parse(updatedContact.address || "{}"),
-                metadata: JSON.parse(updatedContact.metadata || "{}"),
-            },
+            contact: Object.assign(Object.assign({}, safeContact), { address: JSON.parse(updatedContact.address || "{}"), metadata: JSON.parse(updatedContact.metadata || "{}") }),
         });
     }
     catch (error) {
@@ -398,9 +400,9 @@ const updateContact = async (req, res) => {
             error: error.message,
         });
     }
-};
+});
 exports.updateContact = updateContact;
-const deleteContacts = async (req, res) => {
+const deleteContacts = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { uuids } = req.body; // array of UUIDs
         const organization_id = Number(req.organizationId);
@@ -414,14 +416,14 @@ const deleteContacts = async (req, res) => {
         const notFound = [];
         for (const rawUuid of uuids) {
             const uuid = rawUuid.trim(); // trim spaces
-            const contact = await prisma.contacts.findFirst({
+            const contact = yield prisma.contacts.findFirst({
                 where: { uuid, organization_id, deleted_at: null },
             });
             if (!contact) {
                 notFound.push(uuid);
                 continue;
             }
-            const deleted = await prisma.contacts.update({
+            const deleted = yield prisma.contacts.update({
                 where: { id: contact.id },
                 data: { deleted_at: new Date() },
             });
@@ -444,9 +446,9 @@ const deleteContacts = async (req, res) => {
             error: error.message,
         });
     }
-};
+});
 exports.deleteContacts = deleteContacts;
-const exportContactsCsv = async (req, res) => {
+const exportContactsCsv = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { uuids } = req.body;
         const organization_id = Number(req.organizationId);
@@ -459,14 +461,14 @@ const exportContactsCsv = async (req, res) => {
         const foundContacts = [];
         const notFoundUuids = [];
         // Preload all groups for this organization (for name lookup)
-        const groups = await prisma.contact_groups.findMany({
+        const groups = yield prisma.contact_groups.findMany({
             where: { organization_id, deleted_at: null },
             select: { id: true, name: true },
         });
         const groupMap = new Map(groups.map((g) => [Number(g.id), g.name]));
         // Loop through each UUID and find contact
         for (const uuid of uuids) {
-            const contact = await prisma.contacts.findFirst({
+            const contact = yield prisma.contacts.findFirst({
                 where: { uuid, organization_id, deleted_at: null },
             });
             if (!contact) {
@@ -531,5 +533,5 @@ const exportContactsCsv = async (req, res) => {
             error: error.message,
         });
     }
-};
+});
 exports.exportContactsCsv = exportContactsCsv;

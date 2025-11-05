@@ -1,4 +1,13 @@
 "use strict";
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -21,7 +30,7 @@ function convertBigIntToString(obj) {
     }
     return obj;
 }
-const getChatsWithFilters = async (req, res) => {
+const getChatsWithFilters = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         if (!req.organizationId)
             return res.status(400).json({ message: "Missing organizationId" });
@@ -62,7 +71,7 @@ const getChatsWithFilters = async (req, res) => {
                     success: false,
                     message: "Invalid ticket value. Must be open, closed, unassigned, or all.",
                 });
-            const ticketContacts = await prisma.chat_tickets.findMany({
+            const ticketContacts = yield prisma.chat_tickets.findMany({
                 where: ticketWhere,
                 select: { contact_id: true },
             });
@@ -79,19 +88,19 @@ const getChatsWithFilters = async (req, res) => {
             }
         }
         // Step 3: Fetch contacts (filtered by tickets if present)
-        const contacts = await prisma.contacts.findMany({
+        const contacts = yield prisma.contacts.findMany({
             where: contactFilter,
             skip,
             take: limit,
         });
         // Step 4: For each contact, fetch last chat
-        const result = await Promise.all(contacts.map(async (contact) => {
+        const result = yield Promise.all(contacts.map((contact) => __awaiter(void 0, void 0, void 0, function* () {
             const chatWhere = {
                 contact_id: Number(contact.id),
                 deleted_at: null,
             };
             // unread status filter
-            if (status?.toString().toLowerCase() === "unread") {
+            if ((status === null || status === void 0 ? void 0 : status.toString().toLowerCase()) === "unread") {
                 chatWhere.status = "unread";
             }
             // date filters
@@ -102,18 +111,18 @@ const getChatsWithFilters = async (req, res) => {
                 if (dateTo)
                     chatWhere.created_at.lte = new Date(dateTo);
             }
-            const lastChat = await prisma.chats.findFirst({
+            const lastChat = yield prisma.chats.findFirst({
                 where: chatWhere,
                 orderBy: { created_at: "desc" },
             });
             if (!lastChat)
                 return null;
-            return { ...contact, last_chat: lastChat };
-        }));
+            return Object.assign(Object.assign({}, contact), { last_chat: lastChat });
+        })));
         // Step 5: Clean up results
         let filtered = result.filter((item) => item !== null);
         // Step 6: Sorting (newest/oldest)
-        const sortType = sort?.toLowerCase();
+        const sortType = sort === null || sort === void 0 ? void 0 : sort.toLowerCase();
         if (sortType === "oldest") {
             filtered = filtered.sort((a, b) => new Date(a.last_chat.created_at).getTime() -
                 new Date(b.last_chat.created_at).getTime());
@@ -142,9 +151,9 @@ const getChatsWithFilters = async (req, res) => {
             error: error.message,
         });
     }
-};
+});
 exports.getChatsWithFilters = getChatsWithFilters;
-const getContactWithChats = async (req, res) => {
+const getContactWithChats = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const contactId = req.params.contactId;
         const organizationId = req.organizationId;
@@ -153,7 +162,7 @@ const getContactWithChats = async (req, res) => {
         if (!organizationId)
             return res.status(400).json({ message: "Missing organizationId" });
         // Fetch contact under the same organization
-        const contact = await prisma.contacts.findFirst({
+        const contact = yield prisma.contacts.findFirst({
             where: {
                 id: Number(contactId),
                 organization_id: Number(organizationId),
@@ -164,7 +173,7 @@ const getContactWithChats = async (req, res) => {
                 .status(404)
                 .json({ message: "Contact not found for this organization" });
         // Fetch all chats for this contact (no pagination)
-        const chats = await prisma.chats.findMany({
+        const chats = yield prisma.chats.findMany({
             where: {
                 contact_id: Number(contactId),
                 organization_id: Number(organizationId),
@@ -173,7 +182,7 @@ const getContactWithChats = async (req, res) => {
             orderBy: { created_at: "asc" }, // oldest → newest
         });
         // Return combined result
-        res.json(convertBigIntToString({ ...contact, chats }));
+        res.json(convertBigIntToString(Object.assign(Object.assign({}, contact), { chats })));
     }
     catch (error) {
         console.error("Error fetching contact with chats:", error);
@@ -181,9 +190,10 @@ const getContactWithChats = async (req, res) => {
             .status(500)
             .json({ message: "Internal Server Error", error: error.message });
     }
-};
+});
 exports.getContactWithChats = getContactWithChats;
-const SendwhatsappChat = async (req, res) => {
+const SendwhatsappChat = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c;
     try {
         const { uuid, messageContent } = req.body;
         const organizationId = req.organizationId;
@@ -192,14 +202,14 @@ const SendwhatsappChat = async (req, res) => {
             return res.status(400).json({ message: "uuid and messageContent are required" });
         }
         // Step 2: Get contact
-        const contact = await prisma.contacts.findUnique({
+        const contact = yield prisma.contacts.findUnique({
             where: { uuid },
         });
         if (!contact) {
             return res.status(404).json({ message: "Invalid contact UUID" });
         }
         // Step 3: Get organization + WhatsApp credentials
-        const organization = await prisma.organizations.findUnique({
+        const organization = yield prisma.organizations.findUnique({
             where: { id: Number(organizationId) },
         });
         if (!organization) {
@@ -213,9 +223,9 @@ const SendwhatsappChat = async (req, res) => {
         catch (err) {
             console.error("Failed to parse metadata:", err);
         }
-        const whatsapp = metadata?.whatsapp;
-        const accessToken = whatsapp?.access_token;
-        const phoneNumberId = whatsapp?.phone_number_id;
+        const whatsapp = metadata === null || metadata === void 0 ? void 0 : metadata.whatsapp;
+        const accessToken = whatsapp === null || whatsapp === void 0 ? void 0 : whatsapp.access_token;
+        const phoneNumberId = whatsapp === null || whatsapp === void 0 ? void 0 : whatsapp.phone_number_id;
         if (!accessToken || !phoneNumberId) {
             return res.status(400).json({ message: "Missing WhatsApp credentials in metadata" });
         }
@@ -236,13 +246,13 @@ const SendwhatsappChat = async (req, res) => {
             },
         };
         // Step 6: Send message via WhatsApp Cloud API
-        const response = await axios_1.default.post(url, requestData, { headers });
+        const response = yield axios_1.default.post(url, requestData, { headers });
         const data = response.data;
-        if (!data.messages || !data.messages[0]?.id) {
+        if (!data.messages || !((_a = data.messages[0]) === null || _a === void 0 ? void 0 : _a.id)) {
             throw new Error("WhatsApp API did not return a valid message ID");
         }
         // Step 7: Store chat record in `chats` table
-        const chat = await prisma.chats.create({
+        const chat = yield prisma.chats.create({
             data: {
                 uuid: (0, uuid_1.v4)(),
                 organization_id: contact.organization_id,
@@ -259,7 +269,7 @@ const SendwhatsappChat = async (req, res) => {
             },
         });
         // Step 8: Store log in `chat_logs` table
-        const chatLog = await prisma.chat_logs.create({
+        const chatLog = yield prisma.chat_logs.create({
             data: {
                 contact_id: Number(contact.id),
                 entity_type: "chat",
@@ -276,16 +286,17 @@ const SendwhatsappChat = async (req, res) => {
         });
     }
     catch (error) {
-        console.error("Error sending WhatsApp message:", error.response?.data || error.message);
+        console.error("Error sending WhatsApp message:", ((_b = error.response) === null || _b === void 0 ? void 0 : _b.data) || error.message);
         return res.status(500).json({
             success: false,
             message: "Failed to send WhatsApp message",
-            error: error.response?.data || error.message,
+            error: ((_c = error.response) === null || _c === void 0 ? void 0 : _c.data) || error.message,
         });
     }
-};
+});
 exports.SendwhatsappChat = SendwhatsappChat;
-const sendTemplateMessage = async (req, res) => {
+const sendTemplateMessage = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     try {
         const organizationId = Number(req.organizationId);
         const { contactUuid, templateContent, userId, campaignId, mediaId } = req.body;
@@ -293,7 +304,7 @@ const sendTemplateMessage = async (req, res) => {
             return res.status(400).json({ message: "Organization ID missing" });
         }
         // Step 1: Get organization and WhatsApp credentials
-        const organization = await prisma.organizations.findUnique({
+        const organization = yield prisma.organizations.findUnique({
             where: { id: organizationId },
         });
         if (!organization) {
@@ -306,16 +317,16 @@ const sendTemplateMessage = async (req, res) => {
         catch (err) {
             console.error("Failed to parse organization metadata:", err);
         }
-        const whatsapp = metadata?.whatsapp;
-        const accessToken = whatsapp?.access_token;
-        const phoneNumberId = whatsapp?.phone_number_id;
+        const whatsapp = metadata === null || metadata === void 0 ? void 0 : metadata.whatsapp;
+        const accessToken = whatsapp === null || whatsapp === void 0 ? void 0 : whatsapp.access_token;
+        const phoneNumberId = whatsapp === null || whatsapp === void 0 ? void 0 : whatsapp.phone_number_id;
         if (!accessToken || !phoneNumberId) {
             return res
                 .status(400)
                 .json({ message: "Missing WhatsApp credentials in organization metadata" });
         }
         // Step 2: Find contact by UUID
-        const contact = await prisma.contacts.findFirst({
+        const contact = yield prisma.contacts.findFirst({
             where: { uuid: contactUuid },
         });
         if (!contact) {
@@ -335,23 +346,23 @@ const sendTemplateMessage = async (req, res) => {
             template: templateContent,
         };
         // Step 4: Send WhatsApp message via Graph API
-        const response = await axios_1.default.post(url, requestData, { headers });
+        const response = yield axios_1.default.post(url, requestData, { headers });
         const responseData = response.data;
-        const messageId = responseData?.messages?.[0]?.id || null;
-        const messageStatus = responseData?.messages?.[0]?.message_status || "sent";
+        const messageId = ((_b = (_a = responseData === null || responseData === void 0 ? void 0 : responseData.messages) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.id) || null;
+        const messageStatus = ((_d = (_c = responseData === null || responseData === void 0 ? void 0 : responseData.messages) === null || _c === void 0 ? void 0 : _c[0]) === null || _d === void 0 ? void 0 : _d.message_status) || "sent";
         // Step 5: Fetch campaign metadata (if any)
         let campaignMetadata = null;
         if (campaignId) {
-            const campaign = await prisma.campaigns.findUnique({ where: { id: campaignId } });
+            const campaign = yield prisma.campaigns.findUnique({ where: { id: campaignId } });
             if (campaign)
                 campaignMetadata = JSON.parse(campaign.metadata || "{}");
         }
         // Step 6: Create Chat record
-        const chat = await prisma.chats.create({
+        const chat = yield prisma.chats.create({
             data: {
                 uuid: (0, crypto_1.randomUUID)(),
                 organization_id: contact.organization_id,
-                wam_id: responseData?.messages?.[0]?.id || null, // same as PHP
+                wam_id: ((_f = (_e = responseData === null || responseData === void 0 ? void 0 : responseData.messages) === null || _e === void 0 ? void 0 : _e[0]) === null || _f === void 0 ? void 0 : _f.id) || null, // same as PHP
                 contact_id: Number(contact.id),
                 type: "outbound",
                 user_id: userId || null,
@@ -361,7 +372,7 @@ const sendTemplateMessage = async (req, res) => {
             },
         });
         // Step 7: Create ChatLog record
-        const chatLog = await prisma.chat_logs.create({
+        const chatLog = yield prisma.chat_logs.create({
             data: {
                 contact_id: Number(contact.id),
                 entity_type: "chat",
@@ -391,14 +402,14 @@ const sendTemplateMessage = async (req, res) => {
         });
     }
     catch (error) {
-        console.error("Error sending WhatsApp template message:", error?.response?.data || error.message);
+        console.error("Error sending WhatsApp template message:", ((_g = error === null || error === void 0 ? void 0 : error.response) === null || _g === void 0 ? void 0 : _g.data) || error.message);
         return res.status(500).json({
             success: false,
             message: "Failed to send template message",
-            error: error?.response?.data || error.message,
+            error: ((_h = error === null || error === void 0 ? void 0 : error.response) === null || _h === void 0 ? void 0 : _h.data) || error.message,
         });
     }
-};
+});
 exports.sendTemplateMessage = sendTemplateMessage;
 // export const getLastChatPerContactSorting = async (req: AuthRequest, res: Response) => {
 //   try {
