@@ -84,8 +84,9 @@ export const getChatsWithFilters = async (req: AuthRequest, res: Response) => {
         });
       }
 
-      // filter contacts by these contact IDs
-      contactFilter.id = { in: contactIdsFromTickets };
+      if (contactIdsFromTickets) {
+        contactFilter.id = { in: contactIdsFromTickets };
+      }
     }
 
     // Step 3: Fetch contacts (filtered by tickets if present)
