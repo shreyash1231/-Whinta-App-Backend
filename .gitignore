@@ -1,13 +1,19 @@
+# Node modules
 node_modules/
 
-.env.local
+# Build output
 dist/
 .next/
 out/
-.DS_Store
+
+# Logs
 logs/
+*.log
 
+# macOS system files
+.DS_Store
+
+# Environment variables
 .env
-
-
-.env*
+.env.*
+.env.local
