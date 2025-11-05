@@ -47,7 +47,7 @@ const getChatsWithFilters = async (req, res) => {
             }
         }
         // Step 2: Handle ticket filter
-        let contactIdsFromTickets = null;
+        let contactIdsFromTickets = [];
         if (ticket && ticket.toString().toLowerCase() !== "all") {
             const ticketWhere = {};
             const t = ticket.toString().toLowerCase();
@@ -74,8 +74,9 @@ const getChatsWithFilters = async (req, res) => {
                     message: "No contacts found for this ticket filter",
                 });
             }
-            // filter contacts by these contact IDs
-            contactFilter.id = { in: contactIdsFromTickets };
+            if (contactIdsFromTickets) {
+                contactFilter.id = { in: contactIdsFromTickets };
+            }
         }
         // Step 3: Fetch contacts (filtered by tickets if present)
         const contacts = await prisma.contacts.findMany({
